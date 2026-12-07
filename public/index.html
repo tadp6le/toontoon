@@ -36,7 +36,7 @@
 </head>
 <body>
   <h1>Webtoon &rarr; CBZ downloader</h1>
-  <p class="sub">Paste any webtoons.com series URL, pick chapters, get one zip with a .cbz per chapter. Personal use only.</p>
+  <p class="sub">Paste any webtoons.com series URL, pick chapters (or type a range like 23-67), and download. Personal use only.</p>
 
   <label for="url">Webtoon URL</label>
   <div class="row">
@@ -60,6 +60,17 @@
       <button id="allBtn">Select all</button>
       <button id="noneBtn">Select none</button>
       <span id="status"></span>
+    </div>
+    <div class="toolbar">
+      <label style="font-weight:400;color:var(--muted);margin:0">Chapters:</label>
+      <input id="rangeInput" type="text" placeholder="e.g. 23-67 or 5, 12, 40-90" spellcheck="false"
+             style="flex:0 1 260px;min-width:180px">
+      <button id="rangeBtn">Select range</button>
+      <label style="font-weight:400;color:var(--muted);margin:0">Output:</label>
+      <select id="mode" style="padding:7px 8px;border:1px solid var(--line);border-radius:6px;font-size:14px">
+        <option value="zip" selected>Zip with one .cbz per chapter</option>
+        <option value="single">One big .cbz (all chapters inside)</option>
+      </select>
     </div>
     <div id="list" class="list"></div>
     <div class="toolbar">
@@ -134,6 +145,43 @@ function setAll(state) {
   updateStatus();
 }
 
+/** Parse a selection expression like "23-67", "23 and 67" or "5, 12, 40-90".
+ *  Numbers joined by and/to/- mean an INCLUSIVE range; commas separate groups.
+ *  Numbers refer to the displayed chapter number (#). Returns chapter numbers (ep.no). */
+function parseRangeExpr(expr) {
+  const norm = expr.toLowerCase().replace(/\band\b|\bto\b/g, '-').replace(/[\u2013\u2014]/g, '-');
+  const nos = new Set();
+  const byIndex = new Map(episodes.map((e) => [e.index != null ? e.index : e.no, e.no]));
+  for (const rawToken of norm.split(',')) {
+    const token = rawToken.trim();
+    if (!token) continue;
+    const parts = token.split('-').map((s) => s.trim()).filter(Boolean);
+    if (!parts.length || parts.some((p) => !/^\d+$/.test(p))) {
+      throw new Error('Could not understand "' + rawToken.trim() + '". Use numbers and dashes, e.g. 23-67.');
+    }
+    let a = Number(parts[0]);
+    let b = Number(parts[parts.length - 1]);
+    if (a > b) [a, b] = [b, a];
+    for (let i = a; i <= b; i++) { if (byIndex.has(i)) nos.add(byIndex.get(i)); }
+  }
+  return [...nos];
+}
+
+function selectRange() {
+  try {
+    const nos = parseRangeExpr($('rangeInput').value);
+    const set = new Set(nos);
+    let added = 0;
+    document.querySelectorAll('input.ep').forEach((c) => {
+      if (set.has(Number(c.dataset.no))) { if (!c.checked) added++; c.checked = true; }
+    });
+    updateStatus();
+    msg($('dlMsg'), 'Range matched ' + set.size + ' chapter(s); ' + added + ' newly selected. Selected in total: ' + selected().length + '.', 'ok');
+  } catch (e) {
+    msg($('dlMsg'), e.message, 'error');
+  }
+}
+
 async function download() {
   const nos = selected().map(Number);
   if (!nos.length) { msg($('dlMsg'), 'Select at least one chapter.', 'error'); return; }
@@ -143,6 +191,7 @@ async function download() {
     url: $('url').value.trim(),
     seriesTitle: $('seriesTitle').textContent,
     quality: $('quality').value,
+    mode: $('mode').value,
     episodes: nos.map((n) => { const e = byNo.get(n); return { no: e.no, title: e.title, href: e.href }; }),
   };
 
@@ -200,6 +249,8 @@ $('loadBtn').addEventListener('click', loadChapters);
 $('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadChapters(); });
 $('allBtn').addEventListener('click', () => setAll(true));
 $('noneBtn').addEventListener('click', () => setAll(false));
+$('rangeBtn').addEventListener('click', selectRange);
+$('rangeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') selectRange(); });
 $('dlBtn').addEventListener('click', download);
 </script>
 </body>
