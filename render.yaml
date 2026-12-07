@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: webtoon-cbz
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: MAX_EPISODES_PER_JOB
+        value: "100"
+      - key: MAX_JOB_MB
+        value: "400"
+      - key: MAX_LIST_PAGES
+        value: "150"
