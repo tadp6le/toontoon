@@ -33,19 +33,22 @@ app.get('/api/chapters', async (req, res) => {
 /** POST /api/download {url, seriesTitle, episodes:[{no,title,href}]} -> {id} */
 app.post('/api/download', (req, res) => {
   try {
-    const { url, seriesTitle, episodes, quality } = req.body || {};
+    const { url, seriesTitle, episodes, quality, mode } = req.body || {};
     if (!url || !Array.isArray(episodes) || !episodes.length) {
       return res.status(400).json({ error: 'url and a non-empty episodes array are required.' });
     }
     if (quality && !['low', 'medium', 'high', 'original'].includes(quality)) {
       return res.status(400).json({ error: 'quality must be low, medium, high or original.' });
     }
+    if (mode && !['zip', 'single'].includes(mode)) {
+      return res.status(400).json({ error: 'mode must be zip or single.' });
+    }
     for (const ep of episodes) {
       if (!ep || typeof ep.href !== 'string' || !/^https?:\/\/([a-z0-9]+\.)?webtoons\.com\//i.test(ep.href)) {
         return res.status(400).json({ error: 'Invalid episode href detected.' });
       }
     }
-    const { id } = createJob({ url, seriesTitle, episodes, quality: quality || 'low' });
+    const { id } = createJob({ url, seriesTitle, episodes, quality: quality || 'low', mode: mode || 'zip' });
     res.json({ id });
   } catch (err) {
     console.error('[download]', err.message);
